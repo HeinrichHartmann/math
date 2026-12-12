@@ -50,9 +50,11 @@ environments, then compiles via pdfLaTeX with BibTeX.
 ## Deploying
 
 Deploy = merge to `main`. The GitHub Actions workflow
-(`.github/workflows/deploy.yml`) builds the site with MkDocs and syncs it
-to https://math.heinrichhartmann.com/. PDFs are built locally and
-committed to `build/pdf/`; the workflow publishes them under `/pdf/`.
+(`.github/workflows/deploy.yml`) rebuilds the website and all PDFs and
+publishes both to https://math.heinrichhartmann.com/ (PDFs under `/pdf/`).
+PDFs are not tracked in git. Pull requests run the same build without
+publishing and attach the PDFs as a workflow artifact. GitHub releases
+(below) remain the DOI/Zenodo path.
 
 ## Releasing
 
