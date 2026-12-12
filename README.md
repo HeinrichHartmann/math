@@ -1,6 +1,6 @@
 # Mathematics — Heinrich Hartmann
 
-Source repository for [heinrichhartmann.com/math](https://heinrichhartmann.com/math/).
+Source repository for [math.heinrichhartmann.com](https://math.heinrichhartmann.com/).
 See [docs/Publications](docs/Publications/) for the list of articles.
 
 Mathematical articles written in Markdown with LaTeX math, 
@@ -46,6 +46,13 @@ PDFs are written to `build/pdf/`. The PDF pipeline uses
 `mkdocs-math`'s export module (`python -m mkdocs_math.export
 export-pdf`), which runs Pandoc with a Lua filter for math
 environments, then compiles via pdfLaTeX with BibTeX.
+
+## Deploying
+
+Deploy = merge to `main`. The GitHub Actions workflow
+(`.github/workflows/deploy.yml`) builds the site with MkDocs and syncs it
+to https://math.heinrichhartmann.com/. PDFs are built locally and
+committed to `build/pdf/`; the workflow publishes them under `/pdf/`.
 
 ## Releasing
 

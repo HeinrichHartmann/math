@@ -7,8 +7,9 @@ __pycache__/
 .DS_Store
 .claude/
 _pkg/
-build/
+build/*
+!build/pdf/
+build/pdf/*
+!build/pdf/*.pdf
 dist/
 docs/javascript/mkdocs-math-proofs.js
-deploy.sh
-deploy-pdf.sh

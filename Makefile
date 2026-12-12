@@ -31,7 +31,7 @@ release-%: pdf-%
 	title = meta.get('title', '$*'); \
 	abstract = meta.get('abstract', '').strip(); \
 	slug = meta.get('slug', '$*'); \
-	notes = abstract + chr(10) + chr(10) + '[Read online](https://heinrichhartmann.com/math/' + slug + ')'; \
+	notes = abstract + chr(10) + chr(10) + '[Read online](https://math.heinrichhartmann.com/' + slug + ')'; \
 	open('/tmp/release-title.txt','w').write(title); \
 	open('/tmp/release-notes.txt','w').write(notes)"
 	gh release create "$*" \

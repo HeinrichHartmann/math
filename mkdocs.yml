@@ -1,5 +1,5 @@
 site_name: "Heinrich Hartmann — Mathematics"
-site_url: "https://heinrichhartmann.com/math/"
+site_url: "https://math.heinrichhartmann.com/"
 
 exclude_docs: |
   **/_*
@@ -22,7 +22,7 @@ theme:
 copyright: Copyright &copy; 2025 Heinrich Hartmann
 
 extra:
-  canonical_base: "https://heinrichhartmann.com/math/"
+  canonical_base: "https://math.heinrichhartmann.com/"
   homepage: ./Profile/
   social:
     - icon: fontawesome/brands/mastodon
