@@ -1,7 +1,11 @@
 name: Deploy
 
+# Every push to main rebuilds the website and all PDFs and publishes both.
+# Pull requests run the same build (no AWS steps) and upload the PDFs as an artifact.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -10,32 +14,80 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
+
+      - name: Install pandoc (pinned)
+        run: |
+          curl -fsSL -o /tmp/pandoc.deb https://github.com/jgm/pandoc/releases/download/3.1.11.1/pandoc-3.1.11.1-1-amd64.deb
+          sudo dpkg -i /tmp/pandoc.deb
+          pandoc --version | head -1
+
+      - name: Install TeX Live
+        id: texlive
+        continue-on-error: true
+        uses: zauguin/install-texlive@v4
+        with: &texlive
+          texlive_version: 2023
+          cache_version: 2
+          packages: >
+            scheme-infraonly latex-bin collection-latex
+            amsmath amsfonts mathtools tools geometry natbib lm
+            preprint orcidlink tocloft enumitem setspace booktabs
+            hyperref xcolor url iftex etoolbox kvoptions pgf
+
+      - name: Install TeX Live (retry)
+        if: steps.texlive.outcome == 'failure'
+        uses: zauguin/install-texlive@v4
+        with: *texlive
 
       - name: Build site
         run: uv run mkdocs build
 
+      - name: Build PDFs
+        run: make pdfs
+
+      - name: Check every article has a PDF
+        run: |
+          fail=0
+          for f in docs/Publications/[0-9]*.md; do
+            test -s "build/pdf/$(basename "$f" .md).pdf" || { echo "::error::missing PDF for $f"; fail=1; }
+          done
+          exit $fail
+
+      - name: Upload PDFs
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: pdfs, path: build/pdf/*.pdf }
+
       - uses: aws-actions/configure-aws-credentials@v4
+        if: env.PUBLISH == 'true'
         with:
           role-to-assume: arn:aws:iam::710931427457:role/math-heinrichhartmann-com-deploy
           aws-region: eu-central-1
 
       - name: Sync site
+        if: env.PUBLISH == 'true'
         run: aws s3 sync site/ s3://math.heinrichhartmann.com --exclude '.DS_Store'
 
       - name: Sync PDFs
+        if: env.PUBLISH == 'true'
         run: >-
           aws s3 sync build/pdf/ s3://math.heinrichhartmann.com/pdf/
           --exclude '*.tex' --exclude '*.aux' --exclude '*.log' --exclude '.DS_Store'
 
       - name: Invalidate CloudFront
+        if: env.PUBLISH == 'true'
         run: aws cloudfront create-invalidation --distribution-id E1HHLSU9FGYW95 --paths '/*'

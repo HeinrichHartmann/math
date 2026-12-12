@@ -82,11 +82,10 @@ Print:
 
 ## Notes
 
-- PDFs are built locally and committed (`build/pdf/*.pdf` is tracked;
-  `.tex`/`.aux`/`.log` stay ignored). `make clean` removes them — rebuild
-  before committing.
-- Deploy = merge to `main`: GitHub Actions builds the site and syncs
-  site + `build/pdf/` to S3 (see `.github/workflows/deploy.yml`).
+- PDFs are not tracked in git (`build/` is ignored). The release PDF is
+  built locally and attached to the GitHub release (the DOI/Zenodo path).
+- Deploy = merge to `main`: GitHub Actions rebuilds the website and all
+  PDFs and publishes both to S3 (see `.github/workflows/deploy.yml`).
 - The release tag pins the exact source commit that produced the PDF.
 - Each article is released independently (one release per article,
   not a batch).
