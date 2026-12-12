@@ -82,8 +82,11 @@ Print:
 
 ## Notes
 
-- PDFs are release artifacts, not checked into git.
-- `build/` is gitignored — `make clean` removes it.
+- PDFs are built locally and committed (`build/pdf/*.pdf` is tracked;
+  `.tex`/`.aux`/`.log` stay ignored). `make clean` removes them — rebuild
+  before committing.
+- Deploy = merge to `main`: GitHub Actions builds the site and syncs
+  site + `build/pdf/` to S3 (see `.github/workflows/deploy.yml`).
 - The release tag pins the exact source commit that produced the PDF.
 - Each article is released independently (one release per article,
   not a batch).
