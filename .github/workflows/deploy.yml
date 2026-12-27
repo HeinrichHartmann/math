@@ -84,13 +84,13 @@ jobs:
           role-to-assume: ${{ env.ROLE }}
           aws-region: eu-central-1
 
-      # No --delete yet: main/ still holds older pages the build may not produce.
+      # --delete stays inside DEST; site sync skips pdf/ so PDFs survive.
       - name: Sync site
-        run: aws s3 sync site/ "s3://$BUCKET/$DEST" --exclude '.DS_Store' --exclude 'pdf/*'
+        run: aws s3 sync site/ "s3://$BUCKET/$DEST" --delete --delete --exclude '.DS_Store' --exclude 'pdf/*'
 
       - name: Sync PDFs
         run: >-
-          aws s3 sync build/pdf/ "s3://$BUCKET/${DEST}pdf/"
+          aws s3 sync build/pdf/ "s3://$BUCKET/${DEST}pdf/" --delete --delete
           --exclude '*.tex' --exclude '*.aux' --exclude '*.log' --exclude '.DS_Store'
 
       - name: Invalidate CloudFront
