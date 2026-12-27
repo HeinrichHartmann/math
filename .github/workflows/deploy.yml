@@ -1,12 +1,12 @@
 name: Deploy
 
-# Every push to main rebuilds the website and all PDFs and publishes both.
-# Pull requests run the same build (no AWS steps) and upload the PDFs as an artifact.
+# Every push rebuilds the website and all PDFs and publishes both.
+# Layout: main -> s3://BUCKET/main/ (served at /), other branches ->
+# s3://BUCKET/branch/<slug>/ (served at /branch/<slug>/). Deleting a branch
+# removes its folder. Never sync to the bucket root.
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  delete:
   workflow_dispatch:
 
 permissions:
@@ -14,14 +14,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: deploy-${{ github.event_name == 'delete' && github.event.ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
 
 env:
-  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+  BUCKET: math.heinrichhartmann.com
+  ROLE: arn:aws:iam::710931427457:role/math-heinrichhartmann-com-deploy
 
 jobs:
   deploy:
+    if: github.event_name != 'delete'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -67,27 +69,45 @@ jobs:
           done
           exit $fail
 
-      - name: Upload PDFs
-        if: env.PUBLISH != 'true'
-        uses: actions/upload-artifact@v4
-        with: { name: pdfs, path: build/pdf/*.pdf }
+      - name: Target folder
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            echo "DEST=main/" >> "$GITHUB_ENV"
+          else
+            slug=$(printf '%s' "$GITHUB_REF_NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g')
+            echo "DEST=branch/$slug/" >> "$GITHUB_ENV"
+            echo "URL: https://$BUCKET/branch/$slug/" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: aws-actions/configure-aws-credentials@v4
-        if: env.PUBLISH == 'true'
         with:
-          role-to-assume: arn:aws:iam::710931427457:role/math-heinrichhartmann-com-deploy
+          role-to-assume: ${{ env.ROLE }}
           aws-region: eu-central-1
 
+      # No --delete yet: main/ still holds older pages the build may not produce.
       - name: Sync site
-        if: env.PUBLISH == 'true'
-        run: aws s3 sync site/ s3://math.heinrichhartmann.com --exclude '.DS_Store'
+        run: aws s3 sync site/ "s3://$BUCKET/$DEST" --exclude '.DS_Store' --exclude 'pdf/*'
 
       - name: Sync PDFs
-        if: env.PUBLISH == 'true'
         run: >-
-          aws s3 sync build/pdf/ s3://math.heinrichhartmann.com/pdf/
+          aws s3 sync build/pdf/ "s3://$BUCKET/${DEST}pdf/"
           --exclude '*.tex' --exclude '*.aux' --exclude '*.log' --exclude '.DS_Store'
 
       - name: Invalidate CloudFront
-        if: env.PUBLISH == 'true'
         run: aws cloudfront create-invalidation --distribution-id E1HHLSU9FGYW95 --paths '/*'
+
+  cleanup:
+    # Runs from the default branch when a branch is deleted.
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: eu-central-1
+      - name: Remove branch folder
+        env:
+          REF: ${{ github.event.ref }}
+        run: |
+          slug=$(printf '%s' "$REF" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g')
+          aws s3 rm "s3://$BUCKET/branch/$slug/" --recursive
