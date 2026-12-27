@@ -86,11 +86,11 @@ jobs:
 
       # --delete stays inside DEST; site sync skips pdf/ so PDFs survive.
       - name: Sync site
-        run: aws s3 sync site/ "s3://$BUCKET/$DEST" --delete --delete --exclude '.DS_Store' --exclude 'pdf/*'
+        run: aws s3 sync site/ "s3://$BUCKET/$DEST" --delete --exclude '.DS_Store' --exclude 'pdf/*'
 
       - name: Sync PDFs
         run: >-
-          aws s3 sync build/pdf/ "s3://$BUCKET/${DEST}pdf/" --delete --delete
+          aws s3 sync build/pdf/ "s3://$BUCKET/${DEST}pdf/" --delete
           --exclude '*.tex' --exclude '*.aux' --exclude '*.log' --exclude '.DS_Store'
 
       - name: Invalidate CloudFront
